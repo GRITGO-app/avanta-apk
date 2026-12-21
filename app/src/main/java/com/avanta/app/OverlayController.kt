@@ -1,6 +1,7 @@
 package com.avanta.app
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
 import android.view.Gravity
@@ -19,6 +20,7 @@ class OverlayController(
     fun show() {
         if (web != null) return
         val v = WebView(ctx)
+        v.setBackgroundColor(Color.TRANSPARENT)
         v.settings.javaScriptEnabled = true
         v.settings.domStorageEnabled = true
         v.webViewClient = WebViewClient()
@@ -29,21 +31,28 @@ class OverlayController(
         v.addJavascriptInterface(bridge!!, "AndroidBridge")
         v.loadUrl(Config.APP_URL)
 
+        val screenHeight = ctx.resources.displayMetrics.heightPixels
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            (screenHeight * 0.50).toInt(), // স্ক্রিনের অর্ধেক উচ্চতা
             if (Build.VERSION.SDK_INT >= 26)
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else
                 WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         }
 
-        wm.addView(v, params)
-        web = v
+        try {
+            wm.addView(v, params)
+            web = v
+        } catch (e: Exception) {
+            // যদি লেআউট অ্যাড করতে ব্যর্থ হয়, লগ করবে
+            android.util.Log.e("AVANTA", "overlay add failed: ${e.message}")
+        }
     }
 
     fun destroy() {
