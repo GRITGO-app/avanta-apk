@@ -7,21 +7,27 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.FrameLayout
 
-object OverlayController {
+class OverlayController(
+    private val ctx: Context,
+    private val onClose: () -> Unit
+) {
+    private var web: WebView? = null
+    private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private var bridge: AvantaBridge? = null
 
-    private var view: WebView? = null
-
-    fun show(ctx: Context) {
-        if (view != null) return
-        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val web = WebView(ctx)
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        web.webViewClient = WebViewClient()
-        web.loadUrl(Config.APP_URL)
-        web.addJavascriptInterface(AvantaBridge(ctx, { web }, true) { hide(ctx) }, "AndroidBridge")
+    fun show() {
+        if (web != null) return
+        val v = WebView(ctx)
+        v.settings.javaScriptEnabled = true
+        v.settings.domStorageEnabled = true
+        v.webViewClient = WebViewClient()
+        bridge = AvantaBridge(ctx, { v }, true) {
+            onClose()
+            destroy()
+        }
+        v.addJavascriptInterface(bridge!!, "AndroidBridge")
+        v.loadUrl(Config.APP_URL)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -36,14 +42,15 @@ object OverlayController {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         }
 
-        wm.addView(web, params)
-        view = web
+        wm.addView(v, params)
+        web = v
     }
 
-    fun hide(ctx: Context) {
-        val v = view ?: return
-        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        wm.removeView(v)
-        view = null
+    fun destroy() {
+        val v = web ?: return
+        try { bridge?.release() } catch (e: Exception) {}
+        try { wm.removeView(v) } catch (e: Exception) {}
+        web = null
+        bridge = null
     }
 }
